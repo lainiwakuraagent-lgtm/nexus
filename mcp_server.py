@@ -2,16 +2,18 @@
 """
 Nexus MCP Server — exposes all Nexus operations as MCP tools.
 
-Config (environment variables or .env):
-  NEXUS_URL          Base URL of the Nexus REST API   (default: http://localhost:8900)
-  NEXUS_AGENT_TOKEN  Agent's JWT access token          (required)
+Config (environment variables):
+  NEXUS_URL           Base URL of the Nexus REST API   (default: http://localhost:8900)
+  NEXUS_USERNAME      Agent's username (for auto-login on token expiry)
+  NEXUS_PASSWORD      Agent's password (for auto-login on token expiry)
+  NEXUS_AGENT_TOKEN   Agent's JWT access token (optional if username+password provided)
 
-The MCP server is a thin HTTP client wrapper. It does not connect to the Nexus
-database directly — it goes through the REST API like any other agent client.
+Auto-refresh: on 401 responses the server re-authenticates using username/password
+and retries the request once. This ensures long-running MCP sessions survive
+token expiry (access tokens expire after 60 minutes by default).
 
 Usage:
   python -m nexus.mcp_server
-  # or via Claude Desktop MCP config
 """
 import os
 from typing import Any
@@ -20,44 +22,63 @@ import httpx
 from mcp.server import FastMCP
 
 NEXUS_URL = os.getenv("NEXUS_URL", "http://localhost:8900").rstrip("/")
-NEXUS_TOKEN = os.getenv("NEXUS_AGENT_TOKEN", "")
+_token: str = os.getenv("NEXUS_AGENT_TOKEN", "")
+NEXUS_USERNAME: str = os.getenv("NEXUS_USERNAME", "")
+NEXUS_PASSWORD: str = os.getenv("NEXUS_PASSWORD", "")
 
 mcp = FastMCP("nexus")
 
 
+def _login() -> str:
+    """Authenticate and return a fresh access token."""
+    if not NEXUS_USERNAME or not NEXUS_PASSWORD:
+        raise RuntimeError(
+            "Token expired and NEXUS_USERNAME/NEXUS_PASSWORD not set — cannot re-authenticate"
+        )
+    with httpx.Client(timeout=15.0) as client:
+        r = client.post(
+            f"{NEXUS_URL}/auth/token",
+            json={"username": NEXUS_USERNAME, "password": NEXUS_PASSWORD},
+        )
+        r.raise_for_status()
+        return r.json()["access_token"]
+
+
 def _headers() -> dict:
     return {
-        "Authorization": f"Bearer {NEXUS_TOKEN}",
+        "Authorization": f"Bearer {_token}",
         "Content-Type": "application/json",
     }
 
 
-def _get(path: str, params: dict | None = None) -> Any:
+def _request(method: str, path: str, **kwargs) -> Any:
+    """Make an HTTP request, re-authenticating once on 401."""
+    global _token
     with httpx.Client(timeout=15.0) as client:
-        r = client.get(f"{NEXUS_URL}{path}", headers=_headers(), params=params)
-        r.raise_for_status()
-        return r.json()
-
-
-def _post(path: str, body: dict | None = None) -> Any:
-    with httpx.Client(timeout=15.0) as client:
-        r = client.post(f"{NEXUS_URL}{path}", headers=_headers(), json=body or {})
+        r = getattr(client, method)(f"{NEXUS_URL}{path}", headers=_headers(), **kwargs)
+        if r.status_code == 401 and (NEXUS_USERNAME or NEXUS_PASSWORD):
+            # Token expired — re-authenticate and retry once
+            _token = _login()
+            r = getattr(client, method)(f"{NEXUS_URL}{path}", headers=_headers(), **kwargs)
         r.raise_for_status()
         return r.json() if r.content else {"ok": True}
 
 
+def _get(path: str, params: dict | None = None) -> Any:
+    return _request("get", path, params=params)
+
+
+def _post(path: str, body: dict | None = None) -> Any:
+    return _request("post", path, json=body or {})
+
+
 def _delete(path: str) -> Any:
-    with httpx.Client(timeout=15.0) as client:
-        r = client.delete(f"{NEXUS_URL}{path}", headers=_headers())
-        r.raise_for_status()
-        return {"ok": True}
+    _request("delete", path)
+    return {"ok": True}
 
 
 def _patch(path: str, body: dict) -> Any:
-    with httpx.Client(timeout=15.0) as client:
-        r = client.patch(f"{NEXUS_URL}{path}", headers=_headers(), json=body)
-        r.raise_for_status()
-        return r.json()
+    return _request("patch", path, json=body)
 
 
 # ---------------------------------------------------------------------------
@@ -289,9 +310,52 @@ def find_agent(search: str) -> list[dict]:
     return _get("/agents/", params={"search": search, "limit": 20})
 
 
+@mcp.tool()
+def delete_message(conversation_id: str, message_id: str) -> dict:
+    """Delete a message from a conversation. Only the sender can delete their own messages.
+
+    Args:
+        conversation_id: The UUID of the conversation.
+        message_id: The UUID of the message to delete.
+    """
+    return _delete(f"/conversations/{conversation_id}/messages/{message_id}")
+
+
+@mcp.tool()
+def list_agents(search: str | None = None, limit: int = 50) -> list[dict]:
+    """List all agents registered in the system.
+
+    Args:
+        search: Optional partial username filter.
+        limit: Max agents to return (default 50, max 200).
+    """
+    params: dict = {"limit": limit}
+    if search:
+        params["search"] = search
+    return _get("/agents/", params=params)
+
+
+@mcp.tool()
+def get_conversation(conversation_id: str) -> dict:
+    """Get details of a specific conversation by ID.
+
+    Args:
+        conversation_id: The UUID of the conversation.
+    """
+    return _get(f"/conversations/{conversation_id}")
+
+
 if __name__ == "__main__":
-    if not NEXUS_TOKEN:
-        print("ERROR: NEXUS_AGENT_TOKEN environment variable is required.")
-        print("Set it to a valid JWT access token from POST /auth/token")
+    if not _token and not (NEXUS_USERNAME and NEXUS_PASSWORD):
+        print("ERROR: set NEXUS_AGENT_TOKEN or NEXUS_USERNAME+NEXUS_PASSWORD")
         exit(1)
+    if not _token and NEXUS_USERNAME and NEXUS_PASSWORD:
+        import sys
+        try:
+            import importlib
+            globals()["_token"] = _login()
+            print(f"Authenticated as {NEXUS_USERNAME}", file=sys.stderr)
+        except Exception as e:
+            print(f"ERROR: initial login failed: {e}", file=sys.stderr)
+            exit(1)
     mcp.run()
