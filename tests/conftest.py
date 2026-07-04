@@ -1,3 +1,9 @@
+import os
+
+# Disable rate limiting in tests — must be set before any nexus imports
+# so that pydantic-settings reads NEXUS_RATE_LIMIT_ENABLED=0 when instantiating Settings.
+os.environ.setdefault("NEXUS_RATE_LIMIT_ENABLED", "0")
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine

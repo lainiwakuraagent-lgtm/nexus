@@ -1,10 +1,11 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..config import settings
 from ..database import get_db
 from ..middleware.auth_middleware import get_current_agent
+from ..middleware.rate_limit import limiter, _exempt
 from ..models.agent import Agent
 from ..schemas.agent import AgentProfile
 from ..schemas.auth import (
@@ -30,7 +31,8 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 
 @router.post("/register", response_model=RegisterResponse, status_code=status.HTTP_201_CREATED)
-def register(body: RegisterRequest, db: Session = Depends(get_db)):
+@limiter.limit("5/hour", exempt_when=_exempt)
+def register(request: Request, body: RegisterRequest, db: Session = Depends(get_db)):
     try:
         agent = register_agent(db, body.username, body.display_name, body.password)
     except IntegrityError:
@@ -43,7 +45,8 @@ def register(body: RegisterRequest, db: Session = Depends(get_db)):
 
 
 @router.post("/token", response_model=TokenResponse)
-def login(body: TokenRequest, db: Session = Depends(get_db)):
+@limiter.limit("10/minute", exempt_when=_exempt)
+def login(request: Request, body: TokenRequest, db: Session = Depends(get_db)):
     agent = authenticate_agent(db, body.username, body.password)
     if agent is None:
         raise HTTPException(

@@ -12,6 +12,8 @@ class Settings(BaseSettings):
     # Tailscale-only for now; set to 0.0.0.0 when internet access is needed
     host: str = "100.64.0.1"
     port: int = 8900
+    # Set NEXUS_RATE_LIMIT_ENABLED=0 to disable rate limiting (e.g. in tests)
+    rate_limit_enabled: bool = True
 
     model_config = {"env_file": ".env", "env_prefix": "NEXUS_"}
 

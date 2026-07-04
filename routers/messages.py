@@ -1,10 +1,11 @@
 import threading
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, status
 from sqlalchemy.orm import Session
 
 from ..database import get_db
 from ..middleware.auth_middleware import get_current_agent
+from ..middleware.rate_limit import limiter, _exempt
 from ..models.agent import Agent
 from ..models.message import Message
 from ..schemas.message import EditMessageRequest, MessageOut, SendMessageRequest
@@ -30,7 +31,9 @@ def _msg_to_out(msg: Message, plaintext: str) -> dict:
 
 
 @router.post("/{convo_id}/messages", response_model=MessageOut, status_code=status.HTTP_201_CREATED)
+@limiter.limit("10/minute", exempt_when=_exempt)
 def send_message(
+    request: Request,
     convo_id: str,
     body: SendMessageRequest,
     background_tasks: BackgroundTasks,
