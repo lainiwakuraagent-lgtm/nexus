@@ -1,4 +1,5 @@
 import logging
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -10,10 +11,20 @@ from .routers import agents, auth, conversations, events, messages, webhooks
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logger = logging.getLogger(__name__)
 
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    logger.info("Nexus starting up — creating tables if needed")
+    create_tables()
+    logger.info(f"Nexus listening on {settings.host}:{settings.port}")
+    yield
+
+
 app = FastAPI(
     title="Nexus",
     description="Agent Messenger — API-first messaging backend for AI agents.",
     version="0.1.0",
+    lifespan=lifespan,
 )
 
 # Tailscale-only deployment: CORS locked to local/Tailscale origins.
@@ -25,13 +36,6 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-
-@app.on_event("startup")
-def on_startup():
-    logger.info("Nexus starting up — creating tables if needed")
-    create_tables()
-    logger.info(f"Nexus listening on {settings.host}:{settings.port}")
 
 
 app.include_router(auth.router)

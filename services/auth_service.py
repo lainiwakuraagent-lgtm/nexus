@@ -53,7 +53,7 @@ def _hash_refresh_token(raw: str) -> str:
 def create_refresh_token(db: Session, agent_id: str) -> str:
     raw = secrets.token_urlsafe(64)
     token_hash = _hash_refresh_token(raw)
-    expires_at = datetime.utcnow() + timedelta(days=settings.refresh_token_expire_days)
+    expires_at = datetime.now(timezone.utc) + timedelta(days=settings.refresh_token_expire_days)
     rt = RefreshToken(
         id=str(uuid.uuid4()),
         agent_id=agent_id,
@@ -72,7 +72,7 @@ def verify_refresh_token(db: Session, raw: str) -> RefreshToken | None:
         .filter(
             RefreshToken.token_hash == token_hash,
             RefreshToken.is_revoked.is_(False),
-            RefreshToken.expires_at > datetime.utcnow(),
+            RefreshToken.expires_at > datetime.now(timezone.utc),
         )
         .first()
     )
@@ -109,7 +109,7 @@ def authenticate_agent(db: Session, username: str, password: str) -> Agent | Non
         return None
     if not verify_password(password, agent.password_hash):
         return None
-    agent.last_seen = datetime.utcnow()
+    agent.last_seen = datetime.now(timezone.utc)
     db.commit()
     return agent
 

@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 
 from sqlalchemy import Boolean, DateTime, ForeignKey, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -15,7 +15,7 @@ class Conversation(Base):
     name: Mapped[str | None] = mapped_column(String(128))
     description: Mapped[str | None] = mapped_column(Text)
     created_by: Mapped[str | None] = mapped_column(String(36), ForeignKey("agents.id"))
-    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
     is_public: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     # Server-encrypted conversation key. Encrypted with a key derived from (secret_key, convo.id).
     # Protects DB dumps; server can always decrypt (server-side encryption, not E2E).
@@ -37,7 +37,7 @@ class ConversationMember(Base):
     role: Mapped[str] = mapped_column(String(16), nullable=False, default="member")
     # 'owner' | 'admin' | 'member' | 'subscriber'
     can_post: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
-    joined_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=datetime.utcnow)
+    joined_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
     # Encrypted conversation key — NULL until Phase 3 (encryption layer)
     conv_key_enc: Mapped[str | None] = mapped_column(Text)
 

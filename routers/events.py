@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import StreamingResponse
@@ -33,7 +33,7 @@ async def stream_events(
     agent_id = current_agent.id
 
     # Update last_seen
-    current_agent.last_seen = datetime.utcnow()
+    current_agent.last_seen = datetime.now(timezone.utc)
     db.commit()
 
     async def generate():

@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 
 from sqlalchemy.orm import Session
 
@@ -86,7 +86,7 @@ def edit_message(db: Session, msg: Message, content: str) -> tuple[Message, str]
     """Re-encrypt and save edited message. Returns (message, plaintext) tuple."""
     conv_key = _get_conv_key(db, msg.conversation_id)
     msg.content_enc = encrypt_message(content, conv_key)
-    msg.edited_at = datetime.utcnow()
+    msg.edited_at = datetime.now(timezone.utc)
     db.commit()
     db.refresh(msg)
     return msg, content
