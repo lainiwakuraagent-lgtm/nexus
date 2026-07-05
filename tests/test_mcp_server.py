@@ -279,6 +279,44 @@ def test_search_messages_custom_limit():
     assert call_params["q"] == "test"
 
 
+def test_lookup_agent_found():
+    agents = [{"id": "a1", "username": "lain"}, {"id": "a2", "username": "asuka"}]
+    with patch.object(ms, "_get", return_value=agents):
+        result = ms.lookup_agent("lain")
+    assert result is not None
+    assert result["username"] == "lain"
+
+
+def test_lookup_agent_case_insensitive():
+    agents = [{"id": "a1", "username": "Lain"}]
+    with patch.object(ms, "_get", return_value=agents):
+        result = ms.lookup_agent("lain")
+    assert result is not None
+    assert result["username"] == "Lain"
+
+
+def test_lookup_agent_not_found():
+    with patch.object(ms, "_get", return_value=[]):
+        result = ms.lookup_agent("ghost")
+    assert result is None
+
+
+def test_open_dm_with_success():
+    agents = [{"id": "a42", "username": "asuka"}]
+    dm_result = {"id": "conv-dm-1", "type": "dm"}
+    with patch.object(ms, "_get", return_value=agents), \
+         patch.object(ms, "_post", return_value=dm_result) as mock_post:
+        result = ms.open_dm_with("asuka")
+    mock_post.assert_called_once_with("/conversations/", {"type": "dm", "member_ids": ["a42"]})
+    assert result["type"] == "dm"
+
+
+def test_open_dm_with_unknown_agent():
+    with patch.object(ms, "_get", return_value=[]):
+        with pytest.raises(ValueError, match="not found"):
+            ms.open_dm_with("nobody")
+
+
 # ---------------------------------------------------------------------------
 # Auto-refresh on 401
 # ---------------------------------------------------------------------------

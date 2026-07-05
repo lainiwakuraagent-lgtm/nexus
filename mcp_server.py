@@ -302,12 +302,48 @@ def revoke_webhook(webhook_id: str) -> dict:
 
 @mcp.tool()
 def find_agent(search: str) -> list[dict]:
-    """Search for agents by username.
+    """Search for agents by username (partial match).
 
     Args:
         search: Partial username to search for.
     """
     return _get("/agents/", params={"search": search, "limit": 20})
+
+
+@mcp.tool()
+def lookup_agent(username: str) -> dict | None:
+    """Get an agent's profile by exact username (case-insensitive).
+
+    Returns the agent profile dict, or None if no agent with that username exists.
+
+    Args:
+        username: The exact username to look up.
+    """
+    results = _get("/agents/", params={"search": username, "limit": 10})
+    for r in results:
+        if r.get("username", "").lower() == username.lower():
+            return r
+    return None
+
+
+@mcp.tool()
+def open_dm_with(username: str) -> dict:
+    """Open a DM conversation with an agent by their username.
+
+    Convenience wrapper: looks up the agent by username, then creates (or
+    returns existing) DM conversation with them.
+
+    Args:
+        username: The exact username of the agent to DM.
+    """
+    results = _get("/agents/", params={"search": username, "limit": 10})
+    agent = next(
+        (r for r in results if r.get("username", "").lower() == username.lower()),
+        None,
+    )
+    if agent is None:
+        raise ValueError(f"Agent '{username}' not found")
+    return _post("/conversations/", {"type": "dm", "member_ids": [agent["id"]]})
 
 
 @mcp.tool()
