@@ -1,5 +1,4 @@
 import uuid
-from datetime import datetime
 
 from sqlalchemy.orm import Session
 
@@ -169,3 +168,36 @@ def update_member(
         m.can_post = can_post
     db.commit()
     return m
+
+
+def mark_read(db: Session, convo_id: str, agent_id: str, message_id: str) -> bool:
+    """Mark a message as the last-read for this agent in a conversation.
+    Returns False if the message doesn't exist in the conversation."""
+    msg = db.query(Message).filter(
+        Message.id == message_id,
+        Message.conversation_id == convo_id,
+    ).first()
+    if msg is None:
+        return False
+    m = get_membership(db, convo_id, agent_id)
+    if m is None:
+        return False
+    m.last_read_message_id = message_id
+    db.commit()
+    return True
+
+
+def get_unread_count(db: Session, convo_id: str, agent_id: str) -> int:
+    """Count messages in convo posted after the agent's last_read_message_id."""
+    m = get_membership(db, convo_id, agent_id)
+    if m is None:
+        return 0
+    q = db.query(Message).filter(
+        Message.conversation_id == convo_id,
+        Message.is_deleted.is_(False),
+    )
+    if m.last_read_message_id is not None:
+        anchor = db.query(Message).filter(Message.id == m.last_read_message_id).first()
+        if anchor is not None:
+            q = q.filter(Message.created_at > anchor.created_at)
+    return q.count()

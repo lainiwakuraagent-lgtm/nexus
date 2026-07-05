@@ -18,7 +18,7 @@ from ..services import conversation_service as svc
 router = APIRouter(prefix="/conversations", tags=["conversations"])
 
 
-def _to_summary(convo) -> dict:
+def _to_summary(convo, db: Session, agent_id: str) -> dict:
     return {
         "id": convo.id,
         "type": convo.type,
@@ -28,6 +28,7 @@ def _to_summary(convo) -> dict:
         "created_at": convo.created_at,
         "is_public": convo.is_public,
         "member_count": len(convo.members),
+        "unread_count": svc.get_unread_count(db, convo.id, agent_id),
     }
 
 
@@ -79,7 +80,7 @@ def list_conversations(
     current_agent: Agent = Depends(get_current_agent),
 ):
     convos = svc.get_my_conversations(db, current_agent.id)
-    return [_to_summary(c) for c in convos]
+    return [_to_summary(c, db, current_agent.id) for c in convos]
 
 
 @router.get("/{convo_id}", response_model=ConversationDetail)

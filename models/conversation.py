@@ -40,6 +40,7 @@ class ConversationMember(Base):
     joined_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
     # Encrypted conversation key — NULL until Phase 3 (encryption layer)
     conv_key_enc: Mapped[str | None] = mapped_column(Text)
+    last_read_message_id: Mapped[str | None] = mapped_column(String(36), nullable=True, default=None)
 
     conversation = relationship("Conversation", back_populates="members")
     agent = relationship("Agent", back_populates="memberships")

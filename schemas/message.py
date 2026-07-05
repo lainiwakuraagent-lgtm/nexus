@@ -11,6 +11,10 @@ class EditMessageRequest(BaseModel):
     content: str = Field(min_length=1, max_length=65535)
 
 
+class MarkReadRequest(BaseModel):
+    message_id: str
+
+
 class MessageOut(BaseModel):
     id: str
     conversation_id: str

@@ -47,6 +47,7 @@ class ConversationSummary(BaseModel):
     created_at: datetime
     is_public: bool
     member_count: int
+    unread_count: int = 0
 
     model_config = {"from_attributes": True}
 

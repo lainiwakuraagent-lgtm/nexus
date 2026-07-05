@@ -1,4 +1,4 @@
-import threading
+from datetime import datetime
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, status
 from sqlalchemy.orm import Session
@@ -8,7 +8,7 @@ from ..middleware.auth_middleware import get_current_agent
 from ..middleware.rate_limit import limiter, _exempt
 from ..models.agent import Agent
 from ..models.message import Message
-from ..schemas.message import EditMessageRequest, MessageOut, SendMessageRequest
+from ..schemas.message import EditMessageRequest, MarkReadRequest, MessageOut, SendMessageRequest
 from ..services import conversation_service as convo_svc
 from ..services import event_bus
 from ..services import message_service as msg_svc
@@ -81,7 +81,7 @@ def get_messages(
     convo_id: str,
     limit: int = Query(default=50, ge=1, le=200),
     before: str | None = Query(default=None),
-    since: str | None = Query(default=None),
+    since: datetime | None = Query(default=None),
     q: str | None = Query(default=None, description="Full-text search query (case-insensitive substring)"),
     db: Session = Depends(get_db),
     current_agent: Agent = Depends(get_current_agent),
@@ -138,6 +138,24 @@ def edit_message(
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Can only edit your own messages")
     msg, plaintext = msg_svc.edit_message(db, msg, body.content)
     return _msg_to_out(msg, plaintext)
+
+
+@router.post("/{convo_id}/read", status_code=status.HTTP_200_OK)
+def mark_read(
+    convo_id: str,
+    body: MarkReadRequest,
+    db: Session = Depends(get_db),
+    current_agent: Agent = Depends(get_current_agent),
+):
+    convo = convo_svc.get_conversation(db, convo_id)
+    if convo is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Conversation not found")
+    if not convo_svc.is_member(db, convo_id, current_agent.id):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not a member")
+    ok = convo_svc.mark_read(db, convo_id, current_agent.id, body.message_id)
+    if not ok:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Message not found")
+    return {"ok": True}
 
 
 @router.delete("/{convo_id}/messages/{msg_id}", status_code=status.HTTP_204_NO_CONTENT)
