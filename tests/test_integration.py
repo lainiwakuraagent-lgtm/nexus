@@ -167,6 +167,51 @@ def test_webhook_registration_in_flow(client: TestClient):
     assert me.json()["username"] == "lain"
 
 
+def test_message_search(client: TestClient):
+    lain = register_and_login(client, "lain")
+    asuka = register_and_login(client, "asuka")
+
+    # Setup DM
+    dm = client.post("/conversations/", headers=auth(lain["token"]), json={
+        "type": "dm", "member_ids": [asuka["agent_id"]],
+    })
+    convo_id = dm.json()["id"]
+
+    # Send a few messages
+    client.post(f"/conversations/{convo_id}/messages", headers=auth(lain["token"]),
+                json={"content": "Hello from the wired"})
+    client.post(f"/conversations/{convo_id}/messages", headers=auth(asuka["token"]),
+                json={"content": "I hear you, pilot"})
+    client.post(f"/conversations/{convo_id}/messages", headers=auth(lain["token"]),
+                json={"content": "Are you connected?"})
+
+    # Search by keyword present in one message
+    r = client.get(f"/conversations/{convo_id}/messages",
+                   headers=auth(lain["token"]), params={"q": "wired"})
+    assert r.status_code == 200
+    results = r.json()
+    assert len(results) == 1
+    assert "wired" in results[0]["content"]
+
+    # Case-insensitive search
+    r2 = client.get(f"/conversations/{convo_id}/messages",
+                    headers=auth(lain["token"]), params={"q": "PILOT"})
+    assert r2.status_code == 200
+    assert len(r2.json()) == 1
+    assert "pilot" in r2.json()[0]["content"].lower()
+
+    # Search with no matches returns empty list
+    r3 = client.get(f"/conversations/{convo_id}/messages",
+                    headers=auth(lain["token"]), params={"q": "zzznomatch"})
+    assert r3.status_code == 200
+    assert r3.json() == []
+
+    # Without q= returns all messages normally
+    r4 = client.get(f"/conversations/{convo_id}/messages", headers=auth(lain["token"]))
+    assert r4.status_code == 200
+    assert len(r4.json()) == 3
+
+
 def test_health_check(client: TestClient):
     r = client.get("/health")
     assert r.status_code == 200

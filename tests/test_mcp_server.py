@@ -261,6 +261,24 @@ def test_list_agents_with_search():
     mock.assert_called_once_with("/agents/", params={"limit": 10, "search": "asu"})
 
 
+def test_search_messages():
+    with patch.object(ms, "_get", return_value=[{"id": "m1", "content": "hello wired"}]) as mock:
+        result = ms.search_messages("conv-abc", "wired")
+    mock.assert_called_once_with(
+        "/conversations/conv-abc/messages",
+        params={"q": "wired", "limit": 50},
+    )
+    assert result[0]["content"] == "hello wired"
+
+
+def test_search_messages_custom_limit():
+    with patch.object(ms, "_get", return_value=[]) as mock:
+        ms.search_messages("conv-abc", "test", limit=10)
+    call_params = mock.call_args[1]["params"]
+    assert call_params["limit"] == 10
+    assert call_params["q"] == "test"
+
+
 # ---------------------------------------------------------------------------
 # Auto-refresh on 401
 # ---------------------------------------------------------------------------

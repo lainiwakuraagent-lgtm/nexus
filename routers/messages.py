@@ -82,6 +82,7 @@ def get_messages(
     limit: int = Query(default=50, ge=1, le=200),
     before: str | None = Query(default=None),
     since: str | None = Query(default=None),
+    q: str | None = Query(default=None, description="Full-text search query (case-insensitive substring)"),
     db: Session = Depends(get_db),
     current_agent: Agent = Depends(get_current_agent),
 ):
@@ -90,7 +91,10 @@ def get_messages(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Conversation not found")
     if not convo_svc.is_member(db, convo_id, current_agent.id):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not a member")
-    pairs = msg_svc.get_messages(db, convo_id, limit=limit, before=before, since=since)
+    if q:
+        pairs = msg_svc.search_messages(db, convo_id, q, limit=limit)
+    else:
+        pairs = msg_svc.get_messages(db, convo_id, limit=limit, before=before, since=since)
     return [_msg_to_out(m, pt) for m, pt in pairs]
 
 

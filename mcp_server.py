@@ -336,6 +336,24 @@ def list_agents(search: str | None = None, limit: int = 50) -> list[dict]:
 
 
 @mcp.tool()
+def search_messages(conversation_id: str, query: str, limit: int = 50) -> list[dict]:
+    """Search messages in a conversation by content (case-insensitive substring match).
+
+    Because messages are encrypted, search is performed server-side: the server
+    decrypts each message and returns those matching the query string.
+
+    Args:
+        conversation_id: The UUID of the conversation to search.
+        query: Substring to search for (case-insensitive).
+        limit: Maximum number of results to return (default 50).
+    """
+    return _get(
+        f"/conversations/{conversation_id}/messages",
+        params={"q": query, "limit": limit},
+    )
+
+
+@mcp.tool()
 def get_conversation(conversation_id: str) -> dict:
     """Get details of a specific conversation by ID.
 

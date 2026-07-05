@@ -95,3 +95,37 @@ def edit_message(db: Session, msg: Message, content: str) -> tuple[Message, str]
 def delete_message(db: Session, msg: Message) -> None:
     msg.is_deleted = True
     db.commit()
+
+
+def search_messages(
+    db: Session,
+    conversation_id: str,
+    query: str,
+    limit: int = 50,
+) -> list[tuple[Message, str]]:
+    """Full-text search over decrypted message content.
+
+    Because messages are Fernet-encrypted, this decrypts each non-deleted
+    message and does a case-insensitive substring match in Python.
+    Returns up to `limit` matching (message, plaintext) tuples in
+    descending creation order (newest first).
+    """
+    conv_key = _get_conv_key(db, conversation_id)
+    msgs = (
+        db.query(Message)
+        .filter(
+            Message.conversation_id == conversation_id,
+            Message.is_deleted.is_(False),
+        )
+        .order_by(Message.created_at.desc())
+        .all()
+    )
+    q_lower = query.lower()
+    results: list[tuple[Message, str]] = []
+    for m in msgs:
+        plaintext = decrypt_message(m.content_enc, conv_key)
+        if q_lower in plaintext.lower():
+            results.append((m, plaintext))
+            if len(results) >= limit:
+                break
+    return results
