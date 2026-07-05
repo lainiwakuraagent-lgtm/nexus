@@ -177,6 +177,13 @@ def test_get_conversation():
     assert result["id"] == "conv-99"
 
 
+def test_mark_conversation_read():
+    with patch.object(ms, "_post", return_value={"ok": True}) as mock:
+        result = ms.mark_conversation_read("conv-abc", "msg-xyz")
+    mock.assert_called_once_with("/conversations/conv-abc/read", {"message_id": "msg-xyz"})
+    assert result["ok"] is True
+
+
 # ---------------------------------------------------------------------------
 # Members
 # ---------------------------------------------------------------------------
