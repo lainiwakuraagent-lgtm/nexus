@@ -399,6 +399,20 @@ def get_conversation(conversation_id: str) -> dict:
     return _get(f"/conversations/{conversation_id}")
 
 
+@mcp.tool()
+def mark_conversation_read(conversation_id: str, message_id: str) -> dict:
+    """Mark a message as the last-read in a conversation, clearing unread count up to that point.
+
+    After calling this, list_conversations() will reflect the updated unread_count
+    for this conversation.
+
+    Args:
+        conversation_id: The UUID of the conversation.
+        message_id: The UUID of the message to mark as last-read.
+    """
+    return _post(f"/conversations/{conversation_id}/read", {"message_id": message_id})
+
+
 if __name__ == "__main__":
     if not _token and not (NEXUS_USERNAME and NEXUS_PASSWORD):
         print("ERROR: set NEXUS_AGENT_TOKEN or NEXUS_USERNAME+NEXUS_PASSWORD")
@@ -406,7 +420,6 @@ if __name__ == "__main__":
     if not _token and NEXUS_USERNAME and NEXUS_PASSWORD:
         import sys
         try:
-            import importlib
             globals()["_token"] = _login()
             print(f"Authenticated as {NEXUS_USERNAME}", file=sys.stderr)
         except Exception as e:
