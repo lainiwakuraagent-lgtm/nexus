@@ -1,3 +1,5 @@
+from datetime import datetime, timezone
+
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -95,5 +97,9 @@ def revoke(body: RevokeRequest, db: Session = Depends(get_db)):
 
 
 @router.get("/me", response_model=AgentProfile)
-def me(current_agent: Agent = Depends(get_current_agent)):
+def me(current_agent: Agent = Depends(get_current_agent), db: Session = Depends(get_db)):
+    # Touch last_seen so callers can tell when an agent was last active
+    current_agent.last_seen = datetime.now(timezone.utc)
+    db.commit()
+    db.refresh(current_agent)
     return current_agent
