@@ -201,13 +201,8 @@ def list_channels(search: str | None = None) -> list[dict]:
     Args:
         search: Optional search filter on channel name.
     """
-    # All conversations of type=channel that are public
-    # We filter client-side since the API returns all of mine
-    convos = _get("/conversations/")
-    channels = [c for c in convos if c.get("type") == "channel"]
-    if search:
-        channels = [c for c in channels if search.lower() in (c.get("name") or "").lower()]
-    return channels
+    params = f"?search={search}" if search else ""
+    return _get(f"/conversations/public{params}")
 
 
 @mcp.tool()

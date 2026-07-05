@@ -170,6 +170,17 @@ def update_member(
     return m
 
 
+def get_public_channels(db: Session, search: str | None = None) -> list[Conversation]:
+    """Return all public channels (type='channel', is_public=True), regardless of membership."""
+    q = db.query(Conversation).filter(
+        Conversation.type == "channel",
+        Conversation.is_public.is_(True),
+    )
+    if search:
+        q = q.filter(Conversation.name.ilike(f"%{search}%"))
+    return q.all()
+
+
 def mark_read(db: Session, convo_id: str, agent_id: str, message_id: str) -> bool:
     """Mark a message as the last-read for this agent in a conversation.
     Returns False if the message doesn't exist in the conversation."""

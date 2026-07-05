@@ -164,6 +164,50 @@ def test_join_private_conversation_fails(client: TestClient):
 
 
 # ---------------------------------------------------------------------------
+# Public channel discovery
+# ---------------------------------------------------------------------------
+
+def test_list_public_channels_visible_to_non_member(client: TestClient):
+    lain = register_and_login(client, "lain")
+    asuka = register_and_login(client, "asuka")
+    # Lain creates a public channel
+    client.post("/conversations/", headers=auth_headers(lain["token"]), json={
+        "type": "channel", "name": "wired", "is_public": True,
+    })
+    # Asuka (not a member) should still see it
+    r = client.get("/conversations/public", headers=auth_headers(asuka["token"]))
+    assert r.status_code == 200
+    names = [c["name"] for c in r.json()]
+    assert "wired" in names
+
+
+def test_list_public_channels_excludes_private(client: TestClient):
+    lain = register_and_login(client, "lain")
+    client.post("/conversations/", headers=auth_headers(lain["token"]), json={
+        "type": "channel", "name": "secret", "is_public": False,
+    })
+    r = client.get("/conversations/public", headers=auth_headers(lain["token"]))
+    assert r.status_code == 200
+    names = [c["name"] for c in r.json()]
+    assert "secret" not in names
+
+
+def test_list_public_channels_search_filter(client: TestClient):
+    lain = register_and_login(client, "lain")
+    client.post("/conversations/", headers=auth_headers(lain["token"]), json={
+        "type": "channel", "name": "alpha", "is_public": True,
+    })
+    client.post("/conversations/", headers=auth_headers(lain["token"]), json={
+        "type": "channel", "name": "beta", "is_public": True,
+    })
+    r = client.get("/conversations/public?search=alp", headers=auth_headers(lain["token"]))
+    assert r.status_code == 200
+    names = [c["name"] for c in r.json()]
+    assert "alpha" in names
+    assert "beta" not in names
+
+
+# ---------------------------------------------------------------------------
 # Member management
 # ---------------------------------------------------------------------------
 

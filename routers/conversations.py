@@ -74,6 +74,29 @@ def create_conversation(
     return _to_detail(convo, db)
 
 
+@router.get("/public", response_model=list[ConversationSummary])
+def list_public_channels(
+    search: str | None = None,
+    db: Session = Depends(get_db),
+    current_agent: Agent = Depends(get_current_agent),
+):
+    channels = svc.get_public_channels(db, search=search)
+    return [
+        {
+            "id": c.id,
+            "type": c.type,
+            "name": c.name,
+            "description": c.description,
+            "created_by": c.created_by,
+            "created_at": c.created_at,
+            "is_public": c.is_public,
+            "member_count": len(c.members),
+            "unread_count": svc.get_unread_count(db, c.id, current_agent.id),
+        }
+        for c in channels
+    ]
+
+
 @router.get("/", response_model=list[ConversationSummary])
 def list_conversations(
     db: Session = Depends(get_db),

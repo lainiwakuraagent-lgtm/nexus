@@ -139,35 +139,30 @@ def test_subscribe_channel():
     mock.assert_called_once_with("/conversations/chan-1/join")
 
 
-def test_list_channels_returns_only_channels():
-    convos = [
+def test_list_channels_calls_public_endpoint():
+    channels = [
         {"id": "c1", "type": "channel", "name": "general"},
-        {"id": "c2", "type": "group", "name": "dev"},
         {"id": "c3", "type": "channel", "name": "announcements"},
-        {"id": "c4", "type": "dm", "name": None},
     ]
-    with patch.object(ms, "_get", return_value=convos):
+    with patch.object(ms, "_get", return_value=channels) as mock:
         result = ms.list_channels()
-    assert len(result) == 2
-    assert all(c["type"] == "channel" for c in result)
+    mock.assert_called_once_with("/conversations/public")
+    assert result == channels
 
 
-def test_list_channels_search_filter():
-    convos = [
-        {"id": "c1", "type": "channel", "name": "general"},
-        {"id": "c2", "type": "channel", "name": "announcements"},
-    ]
-    with patch.object(ms, "_get", return_value=convos):
+def test_list_channels_search_passes_query_param():
+    channels = [{"id": "c2", "type": "channel", "name": "announcements"}]
+    with patch.object(ms, "_get", return_value=channels) as mock:
         result = ms.list_channels(search="ann")
+    mock.assert_called_once_with("/conversations/public?search=ann")
     assert len(result) == 1
     assert result[0]["name"] == "announcements"
 
 
-def test_list_channels_search_case_insensitive():
-    convos = [{"id": "c1", "type": "channel", "name": "General"}]
-    with patch.object(ms, "_get", return_value=convos):
-        result = ms.list_channels(search="gen")
-    assert len(result) == 1
+def test_list_channels_no_search_no_param():
+    with patch.object(ms, "_get", return_value=[]) as mock:
+        ms.list_channels()
+    mock.assert_called_once_with("/conversations/public")
 
 
 def test_get_conversation():
