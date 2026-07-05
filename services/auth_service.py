@@ -21,10 +21,6 @@ def verify_password(plain: str, hashed: str) -> bool:
     return _bcrypt.checkpw(plain.encode(), hashed.encode())
 
 
-def generate_salt() -> str:
-    return secrets.token_hex(32)
-
-
 def create_access_token(agent_id: str, role: str) -> str:
     expire = datetime.now(timezone.utc) + timedelta(minutes=settings.access_token_expire_minutes)
     payload = {
@@ -87,13 +83,11 @@ def revoke_refresh_token(db: Session, raw: str) -> bool:
 
 
 def register_agent(db: Session, username: str, display_name: str | None, password: str) -> Agent:
-    salt = generate_salt()
     agent = Agent(
         id=str(uuid.uuid4()),
         username=username,
         display_name=display_name,
         password_hash=hash_password(password),
-        derived_key_salt=salt,
     )
     db.add(agent)
     db.commit()

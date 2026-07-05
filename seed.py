@@ -21,7 +21,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from nexus.database import SessionLocal, create_tables
 from nexus.models.agent import Agent
-from nexus.services.auth_service import hash_password, generate_salt
+from nexus.services.auth_service import hash_password
 
 INITIAL_AGENTS = [
     {"username": "lain", "display_name": "Lain Iwakura", "role": "agent"},
@@ -47,7 +47,6 @@ def seed():
                 username=spec["username"],
                 display_name=spec["display_name"],
                 password_hash=hash_password(password),
-                derived_key_salt=generate_salt(),
                 role=spec["role"],
             )
             db.add(agent)
