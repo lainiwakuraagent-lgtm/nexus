@@ -14,6 +14,8 @@ class Settings(BaseSettings):
     port: int = 8900
     # Set NEXUS_RATE_LIMIT_ENABLED=0 to disable rate limiting (e.g. in tests)
     rate_limit_enabled: bool = True
+    # CORS: override with NEXUS_CORS_ORIGINS='["https://app.example.com"]' for production
+    cors_origins: list[str] = ["*"]
 
     model_config = {"env_file": ".env", "env_prefix": "NEXUS_"}
 

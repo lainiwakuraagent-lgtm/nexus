@@ -33,11 +33,9 @@ app = FastAPI(
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
-# Tailscale-only deployment: CORS locked to local/Tailscale origins.
-# When internet access is needed, widen allowed_origins.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # Refine per deployment target
+    allow_origins=settings.cors_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
