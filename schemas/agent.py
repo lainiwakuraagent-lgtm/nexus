@@ -13,3 +13,15 @@ class AgentProfile(BaseModel):
     is_active: bool
 
     model_config = {"from_attributes": True}
+
+
+class HeartbeatRequest(BaseModel):
+    status: str | None = None
+    ts: str | None = None
+
+
+class FleetAgent(BaseModel):
+    username: str
+    machine: str | None
+    last_seen: datetime | None
+    status: str  # "active" | "stale" | "dark"
